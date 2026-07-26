@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automated Tutorial Engine</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background-color: #f8f9fa;
+            color: #212529;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+        }
+
+        .slide-container {
+            position: absolute;
+            top: 5%;
+            left: 5%;
+            width: 90%;
+            height: 80%;
+            background: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            padding: 40px;
+            box-sizing: border-box;
+        }
+
+        .slide-content {
+            height: 85%;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+
+        .append-block {
+            animation: slideUpFade 0.5s ease forwards;
+            border-top: 1px dashed #dee2e6;
+            padding-top: 15px;
+            margin-top: 15px;
+        }
+        
+        .append-block:first-child {
+            border-top: none;
+            padding-top: 0;
+            margin-top: 0;
+        }
+
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { color: #007bff; margin-top: 0; margin-bottom: 15px; font-size: 2rem; }
+        h2 { color: #007bff; margin-top: 0; margin-bottom: 15px; font-size: 1.6rem; }
+        
+        .subtitle-1 { color: #343a40; margin-top: 15px; margin-bottom: 10px; border-bottom: 2px solid #007bff; padding-bottom: 5px; font-size: 1.3rem; }
+        .desc-text { font-size: 1.2rem; line-height: 1.6; margin-bottom: 15px; }
+        .test-case-box { background-color: #f1f3f5; border-right: 5px solid #20c997; padding: 15px; border-radius: 4px; margin: 15px 0; font-size: 1.1rem; line-height: 1.5; }
+        
+        .copy-box {
+            background: #e9ecef;
+            padding: 12px;
+            border-radius: 4px;
+            font-family: monospace;
+            cursor: pointer;
+            display: block;
+            margin: 12px 0;
+            border-right: 4px solid #007bff;
+            font-size: 1.1rem;
+            direction: ltr;
+            text-align: left;
+            white-space: pre-line;
+            position: relative;
+            margin-top: 15px; 
+        }
+
+        .copy-box::before {
+            content: "📋";
+            position: absolute;
+            left: 20px;
+            top: 0;
+            transform: translateY(-50%);
+            user-select: none;
+            pointer-events: none;
+            background-color: #fff;
+            padding: 0 4px;
+        }
+
+        .link-btn {
+            display: inline-block;
+            background-color: #28a745;
+            color: white;
+            text-decoration: none;
+            padding: 6px 14px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 5px 0;
+            font-size: 1rem;
+        }
+
+        .controls-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(33, 37, 41, 0.95);
+            color: #ffffff;
+            padding: 15px 25px;
+            display: block;
+            transition: opacity 0.4s ease;
+            opacity: 1;
+            z-index: 1000;
+        }
+
+        .controls-panel.hidden { opacity: 0; pointer-events: none; }
+        .btn { padding: 8px 18px; font-size: 1rem; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; font-weight: bold; margin: 0 5px; }
+        .btn:disabled { background-color: #6c757d; }
+
+        .menu-panel {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            right: -250px;
+            width: 250px;
+            background: #212529;
+            color: white;
+            transition: right 0.3s ease;
+            z-index: 2000;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        .menu-panel.open { right: 0; }
+        .menu-item { padding: 12px; border-bottom: 1px solid #343a40; cursor: pointer; font-size: 0.95rem; border-radius: 4px; margin-bottom: 4px; transition: background 0.2s; }
+        .menu-item.active { background-color: #007bff !important; color: #ffffff !important; font-weight: bold; }
+        .timer-display { font-family: monospace; font-size: 1.2rem; color: #ffc107; display: inline-block; margin: 0 15px; vertical-align: middle; }
+    </style>
+</head>
+<body onclick="handleBodyClick(event)">
+
+<div id="visualCue" style="position:fixed; top:5px; left:5px; width:15px; height:15px; background:transparent; z-index:3000;"></div>
+<button id="menuTrigger" class="btn" style="position:fixed; top:10px; right:10px; z-index:1500;" onclick="toggleMenu(event)">☰ الفهرس</button>
+
+<div class="slide-container" id="slideBox">
+    <div class="slide-content" id="slideContent"></div>
+</div>
+
+<div class="menu-panel" id="menuPanel">
+    <h3>انتقال سريع</h3>
+    <div id="menuItemsContainer"></div>
+</div>
+
+<div class="controls-panel" id="controlsPanel">
+    <div style="float: right;">
+        <button class="btn" id="prevBtn" onclick="changeStep(-1, event)">السابق</button>
+        <button class="btn" id="nextBtn" onclick="changeStep(1, event)">ابدأ الدرس</button>
+    </div>
+    <div style="float: left; padding-top: 5px;">
+        <span class="timer-display" id="timerDisplay">⏱ 00:00</span>
+        <span id="statusLog" style="font-family:monospace; font-size:0.85rem; color:#ced4da;">جاهز</span>
+    </div>
+    <div style="clear: both;"></div>
+</div>
+
+<script>
+var cRelease = 'llama-b10068';
+
+function updateRelease(v) {
+  cRelease = v || 'llama-b10068';
+  
+  // 1. Update all span elements with data="release"
+  var r = document.querySelectorAll('[data="release"]');
+  for (var i = 0; i < r.length; i++) {
+    r[i].textContent = cRelease;
+  }
+
+  // 2. Safely sync with #llama_folder_name if present
+  var e = document.querySelector('#llama_folder_name');
+  if (e && e.value !== v) {
+    e.value = v;
+    // Dispatch a native 'input' event instead of calling e.oninput() directly
+    // to avoid execution loop or full slide re-rendering bugs
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+  
+var tutorialData = {
+    config: { lang: "ar", dir: "rtl" },
+    author: "تروزين عبد الرزاق - TROUZINE Abderrezzaq",
+    seriesTitle: "استكشاف التكنولوجيا Tech Exploration",
+    lessonTitle: "تشغيل نماذج الذكاء الاصطناعي محليًا على أندرويد",
+    
+    sections: [
+        { id: 0, title: "I- المقدمة والتحضير" },
+        { id: 1, title: "II- تهيئة الجهاز" },
+        { id: 2, title: "III- تثبيت محرك llama.cpp" },
+        { id: 3, title: "IV- التفاعل عبر llama-server" },
+        { id: 4, title: "V- سكربت الأتمتة المساعد" },
+        { id: 5, title: "VI- تعمق هندسي" },
+        { id: 6, title: "VII- اختيار نموذج GGUF المناسب" }
+      ,
+        { id: 7, title: "VIII- المراجع والآفاق المستقبلية" }
+    ],
+    steps: [
+        /* === SECTION I: INTRO === */
+        {
+            sectionId: 0,
+            stepTitle: "مرحبا - الواجهة الأساسية",
+            clearPage: true,
+            narration: "مَرْحَبًا بِكُمْ فِي هَذَا الدَّرْسِ التَّطْبِيقِيِّ، حيث سنقوم بتَشْغِيلِ نَمَاذِجِ الذَّكَاءِ الِاصْطِنَاعِيِّ مَحَلِّيًّا عَبْرَ حُزْمَةِ LLama CPP من خلال Termux.",
+            html: '<h1>تشغيل نماذج الذكاء الاصطناعي محليًّا على أندرويد من خلال llama.cpp على Termux</h1>' +
+                  '<div style="color: #6c757d; font-size: 1.1rem; margin-top: -10px; margin-bottom: 20px;">بواسطة: تروزين عبد الرزاق TROUZINE Abderrezzaq</div>'
+        },
+        {
+            sectionId: 0,
+            stepTitle: "أهداف الدرس",
+            clearPage: false,
+            narration: "سنقوم بتهيئة بيئة العمل، وبناء محرك (LLama.CPP)، وترتيب المساحات التخزينية، وأتمتة عملية التشغيل.",
+            html: '<div class="desc-text"><strong>الأهداف التقنية الأساسية:</strong> إعداد بيئة العمل، بناء محرك llama.cpp محليًا، تنظيم مساحات التخزين، وأتمتة العمل.</div>'+
+              '<div class="desc-text">هذا الدليل للتجربة والتعلم الشخصي، وليس لمشاريع العمل الفعليّة (Production)؛ ففي بيئات العمل الحقيقية يُخصَّص للنموذج جهازٌ كامل ومستقل معرض للتبريد.<\div>'
+        },
+        {
+            sectionId: 0,
+            stepTitle: "حالة الدراسة والتحقق",
+            clearPage: false,
+            narration: "تم الاختبار على جهاز فعلي بمعالج MediaTek ثُمانِيِّ النَّواة، وذاكرة وصول عشوائي 6 جيجابايت.",
+            html: '<div class="test-case-box">' +
+                  '- الهاتف الفعلي: OPPO A2x 5G<br/>' +
+                  '- المعالج: MediaTek Dimensity 6020 Octa-core<br/>' +
+                  '- الذاكرة العشوائية: 6GB RAM (الفيزيائية الأساسية)<br/>' +
+                  '- بيئة العمل: Termux (No-Root Linux Environment)<br/>' +
+                  '- النموذج المستهدف: Qwen2.5-3B-instruct- (Quantization: Q4_K_M)' +
+                  '</div>'+
+              '<div class="desc-text">تأكد من توفر 4 جيجابايت -على الأقل- من الذاكرة العشوائية (RAM) على جهازك من أجل تجربة سلسلة.<\div>'
+        },
+
+        /* === SECTION II: تهيئة الجهاز === */
+        {
+            sectionId: 1,
+            stepTitle: "تهيئة الجهاز - العنوان الرئيسي",
+            clearPage: true,
+            narration: "نَبْدَأُ بِتَهْيِئَةِ الجِهَازِ وَإِعْدَادِ البِيئَةِ الحَاضِنَةِ، لِتَأْمِينِ مَحَطَّةِ عَمَلٍ بَرْمَجِيَّةٍ مُسْتَقِرَّةٍ.",
+            html: '<h2>أولا: تهيئة الجهاز وإعداد البيئة الحاضنة</h2>' +
+                  '<div class="desc-text">لإنشاء محطة عمل برمجية مستقرة على الهاتف، نقوم بتثبيت الأدوات الحاضنة وتجهيز هيكل النظام المحلي كالآتي:</div>'
+        },
+        {
+            sectionId: 1,
+            stepTitle: "1- متجر F-Droid",
+            clearPage: false,
+            narration: "نَقُومُ بِتَحْمِيلِ وَتَثْبِيتِ مَتْجَرِ إِفْ دُرُويِدْ مِنَ المَوْقِعِ الرَّسْمِيِّ، لِتَأْمِينِ جَلْبِ النُّسَخِ الرَّسْمِيَّةِ وَالمُحَدَّثَةِ مِنْ أَدَوَاتِ التَّطْوِيرِ.",
+            html: '<div class="subtitle-1">1- تثبيت متجر F-Droid</div>' +
+                  '<div class="desc-text">تحميل وتثبيت المتجر من الموقع الرسمي.</div>' +
+                  '<div><a class="link-btn" href="https://f-droid.org" target="_blank">رابط متجر F-Droid</a></div>'+
+              '<div class="note-box" style="background: rgba(0, 150, 136, 0.1); border-right: 4px solid #009688; padding: 12px 15px; margin: 10px 0; border-radius: 6px;">'+
+'    <ul style="margin: 0; padding-right: 20px; font-size: 0.9em; line-height: 1.6;">'+
+'        <li><b>أول تشغيل:</b> افتح المتجر لإعطاء الأذونات المطلوبة وانتظر لحظات لتحديث المستودعات (Repositories).</li>'+
+'        <li><b>إذن التثبيت:</b> فعّل إذن "تثبيت التطبيقات من مصادر غير معروفة" لمتجر F-Droid حتى يتمكن من تثبيت بقية الحزم تلقائيًا.</li>'+
+'    </ul>'+
+'</div>'
+        },
+        {
+            sectionId: 1,
+            stepTitle: "2- لوحة Hacker\'s Keyboard",
+            clearPage: false,
+            narration: "نُثَبِّتُ لَوْحَةَ مَفَاتِيحِ هَاكَرْزْ كِيبُورْدْ مِنَ المَتْجَرِ، لِتَوْفِيرِ أَزْرَارِ التَّحَكُّمِ المَكْتَبِيَّةِ مِثْلَ كُنْتُرُولْ وَأَلْتْ وَأَسْهُمِ التَّوْجِيهِ.",
+            html: '<div class="subtitle-1">2- تثبيت لوحة مفاتيح Hacker\'s Keyboard</div>' +
+                  '<div class="desc-text">إجراء اختياري؛ التثبيت من مستودع F-Droid.</div>' +
+                  '<div><a class="link-btn" href="https://f-droid.org/packages/org.pocketworkstation.pckeyboard" target="_blank">رابط حزمة Hacker\'s Keyboard</a></div>'+
+              '<div class="note-box" style="background: rgba(255, 152, 0, 0.1); border-right: 4px solid #ff9800; padding: 12px 15px; margin: 10px 0; border-radius: 6px;">'+
+'    <ul style="margin: 0; padding-right: 20px; font-size: 0.9em; line-height: 1.6;">'+
+'        <li><b>تفعيل اللوحة:</b> اضغط على <code>Enable keyboard</code> وقم بتفعيل Hacker\'s Keyboard من القائمة.</li>'+
+'        <li><b>اختيار لغات الإدخال:</b> اضغط على <code>Input Languages</code> وحدد اللغات التي تريد استخدامها (مثل الإنجليزية/العربية).</li>'+
+'        <li><b>تعيينها كافتراضية:</b> اضغط على <code>Set input method</code> واختر Hacker\'s Keyboard كلوحة رئيسية.</li>'+
+'        <li><b>تفعيل الأزرار الكاملة (Full 5-row):</b> ادخل إلى <code>Settings</code> ثم <code>Keyboard mode, portrait</code> واختر <code>Full 5-row layout</code> للوصول المباشر لأزرار <code>Ctrl</code> والأسهُم والرموز.</li>'+
+'    </ul>'+
+'</div>'
+        },
+        {
+            sectionId: 1,
+            stepTitle: "3- محرر النصوص Acode",
+            clearPage: false,
+            narration: "نَجْلِبُ مُحَرِّرَ النُّصُوصِ آكُودْ عَبْرَ إِفْ دُرُويِدْ، لِتَعْدِيلِ المَلَفَّاتِ وَالسِّكْرِبْتَاتِ دَاخِلَ البِيئَةِ المَحَلِّيَّةِ.",
+            html: '<div class="subtitle-1">3- تثبيت محرر النصوص Acode</div>' +
+                  '<div class="desc-text">إجراء اختياري؛ تثبيت محرر نصوص من مستودع F-Droid.</div>' +
+                  '<div><a class="link-btn" href="https://f-droid.org/packages/com.foxdebug.acode" target="_blank">رابط حزمة Acode</a></div>'
+        },
+        {
+            sectionId: 1,
+            stepTitle: "4- محاكي Termux والـ Widget",
+            clearPage: false,
+            narration: "نُثَبِّتُ تَطْبِيقَ تِيرْمُكْسْ وَإِضَافَةَ الوِيدْجِتْ، لِتَمْكِينِ بِيئَةِ الطَّرَفِيَّةِ وَأَتْمَتَةِ التَّشْغِيلِ المُسْتَقْبَلِيِّ بِنَقْرَةِ زِرٍّ.",
+            html: '<div class="subtitle-1">4- تثبيت محاكي الطرفية Termux و Termux:Widget</div>' +
+                  '<div class="desc-text">تثبيت تطبيق Termux الأساسي وإضافة الأتمتة البرمجية من متجر F-Droid.</div>' +
+                  '<div><a class="link-btn" href="https://f-droid.org/packages/com.termux" target="_blank">رابط حزمة Termux</a></div>' +
+          '<div class="note-box" style="background: rgba(33, 150, 243, 0.1); border-right: 4px solid #2196f3; padding: 12px 15px; margin: 10px 0; border-radius: 6px;">'+
+'    <ul style="margin: 0; padding-right: 20px; font-size: 0.9em; line-height: 1.6;">'+
+'        <li><b>تطبيق Termux:</b> افتحه لمنحه أذونات التخزين، وإذا ظهر تحذير التثبيت اختر "Install anyway". فعّل إذن الظهور فوق التطبيقات الأخرى (Display over other apps) ليعمل الودجيت بسلاسة.</li>'+
+'</div>'+
+                  '<div style="margin-top:5px;"><a class="link-btn" href="https://f-droid.org/packages/com.termux.widget" target="_blank">رابط حزمة Termux:Widget</a></div>'+
+          '<div class="note-box" style="background: rgba(33, 150, 243, 0.1); border-right: 4px solid #2196f3; padding: 12px 15px; margin: 10px 0; border-radius: 6px;">'+
+'    <ul style="margin: 0; padding-right: 20px; font-size: 0.9em; line-height: 1.6;">'+
+'        <li><b>إدماج الودجيت (Widget):</b> افتح Termux:Widget، عطل خيار الـ Runner، أزل الأيقونة من القائمة الرئيسية، ثم أضف عنصر الودجيت مباشرة إلى الشاشة الرئيسية (Home Screen).</li>'+
+'    </ul>'+
+'</div>'
+        },
+        {
+            sectionId: 1,
+            stepTitle: "5- تحديث النظام وتأمين الصلاحيات",
+            clearPage: false,
+            narration: "نُطْلِقُ أَوَامِرَ التَّهْيِئَةِ الأُولِيَّةِ دَاخِلَ تِيرْمُكْسْ، لِمَنْحِ صَلَاحِيَّةِ الوُصُولِ لِلذَّاكِرَةِ وَتَحْدِيثِ مُسْتَوْدَعَاتِ الحُزَمِ.",
+            html: '<div class="subtitle-1">5- تهيئة Termux</div>' +
+                  '<div class="desc-text">تنفيذ الأوامر التالية على Termux للسماح بالوصول للذاكرة وتحديث مستودعات الحزم المحلية:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">termux-setup-storage\npkg update && pkg upgrade -y</div>'
+        },
+        {
+            sectionId: 1,
+            stepTitle: "6- تنظيم المجلدات المحلي",
+            clearPage: false,
+            narration: "نُنْشِئُ المُجَلَّدَاتِ الفَرْعِيَّةِ دَاخِلَ مَسَارِ التَّنْزِيلَاتِ، لِضَمَانِ تَنْظِيمِ مَلَفَّاتِ النَّمَاذِجِ وَسُهُولَةِ اسْتِدْعَائِهَا نِظَامِيًّا.",
+            html: '<div class="subtitle-1">6- تنظيم الهيكل المحلي للمجلدات لملفات الـ LLM</div>' +
+                  '<div class="desc-text">إنشاء المجلد الفرعي LLM داخل مجلد التنزيلات العام المفتوح للهاتف (Downloads)، لضمان سهولة الاستدعاء لاحقا:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">mkdir -p ~/storage/downloads/LLM/</div>' +
+                  '<div class="desc-text" style="color: #6c757d; font-size: 1rem;">المسار الناتج المنظم: Download/LLM</div>'
+        }, 
+        {
+            sectionId: 1,
+            stepTitle: "7- تحميل نموذج للاختبار ونقله",
+            clearPage: false,
+            narration: "نَقُومُ بِتَحْمِيلِ نَمُوذَجِ الاخْتِبَارِ يَدَوِيًّا عَبْرَ المُتَصَفِّحِ مِن مِنَصَّةِ Hugging Face، ثُمَّ نَقْلِهِ إِلَى مَسَارِ النَّمَاذِجِ المُنَظَّمِ.",
+            html: '<div class="subtitle-1">7- تحميل نموذج للاختبار ونقله يدويًا</div>' +
+                  '<div class="desc-text"> تحميل ملف نموذج GGUF المختار يدويًا عبر المتصفح من منصة Hugging Face:</div>' +
+                  '<div style="margin-bottom: 15px; padding: 10px; border: 1px dashed #007bff; border-radius: 4px;">' +
+                  '<strong>الخيار 1 (للاختبار السريع):</strong><br/>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:5px;">نموذج Qwen2.5-0.5B-Instruct بحجم (470M). مناسب للمعاينة الفورية :</div>' +
+                  '<div><a class="link-btn" href="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" target="_blank">رابط تحميل Qwen2.5-0.5B (470M)</a></div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:10px; margin-bottom:2px;">أمر النقل بعد اكتمال التنزيل:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">mv ~/storage/downloads/qwen2.5-0.5b-instruct-q4_k_m.gguf ~/storage/downloads/LLM/</div>' +
+                  '</div>' +
+                  '<div style="margin-bottom: 15px; padding: 10px; border: 1px dashed #28a745; border-radius: 4px;">' +
+                  '<strong>الخيار 2 (أداء أقوى وفهم للغة العربية):</strong><br/>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:5px;">نموذج Qwen2.5-3B-Instruct بحجم (2.0G). يعطي إجابات باللغة العربية:</div>' +
+                  '<div><a class="link-btn" href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/blob/main/qwen2.5-3b-instruct-q4_k_m.gguf" target="_blank">رابط تحميل Qwen2.5-3B (2.0G)</a></div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:10px; margin-bottom:2px;">أمر النقل بعد اكتمال التنزيل:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">mv ~/storage/downloads/qwen2.5-3b-instruct-q4_k_m.gguf ~/storage/downloads/LLM/</div>' +
+                  '</div>' +
+                  '<div class="test-case-box" style="border-right-color: #ffc107; font-size: 1rem;">' +
+                  '<strong>💡 ملاحظة :</strong> واكب المستجدات وقم بتحميل الإصدارات الحديثة ذات التكميم (Q4_K_M) وجربها بنفس الأسلوب لتحديد ما يناسب احتياجاتك المستقبلية.' +
+                  '</div>'
+        },
+
+        /* === SECTION III: تثبيت محرك llama.cpp === */
+        {
+            sectionId: 2,
+            stepTitle: "طرق التثبيت - العنوان الرئيسي",
+            clearPage: true,
+            narration: "نَنْتَقِلُ الآنَ إِلَى تّثْبِيتِ مُحَرِّكِ LLama CPP. سَنعْرِضُ ثَلَاثَ طُرُقٍ مُخْتَلِفَةٍ لِلتَّنْفِيذِ.",
+            html: '<h2>ثانيًا: تثبيت وتشغيل محرك llama.cpp</h2>' +
+                  '<div class="desc-text">اختر أحد المسارات الثلاثة التالية لإعداد محرك llama.cpp داخل بيئة Termux:</div>'
+        },
+        {
+            sectionId: 2,
+            stepTitle: "الطريقة 1: التثبيت الجاهز عبر مدير الحزم",
+            clearPage: false,
+            narration: "الطَّرِيقَةُ الأُولَى هِيَ الأَسْرَعُ عَبْرَ مُدِيرِ الحُزَمِ الرَّسْمِيِّ. بِإِمْكَانِكَ الِانْتِقَالُ وَالِاكْتِفَاءُ بِهَذِهِ الخُطْوَةِ لِتَوْفِيرِ الوَقْتِ.",
+            html: '<div class="subtitle-1">الطريقة 1: التثبيت السريع عبر المستودعات الرسمية (pkg)</div>' +
+                  '<div class="desc-text">أحدث إصدارات المحرك أصبحت مدعومة ومتاحة بشكل مباشر داخل مستودعات Termux الرسمية. نفذ الأمر التالي للتثبيت:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">pkg install llama-cpp -y</div>' +
+                  '<div class="desc-text" style="color: #28a745; font-size: 1rem; font-weight: bold;">💡 ملاحظة: بإمكانك الانتقال والاكتفاء بهذه الخطوة لتشغيل نموذجك.</div>'
+        },
+        {
+            sectionId: 2,
+            stepTitle: "الطريقة 1: التنظيف والاختبار السريع",
+            clearPage: false,
+            narration: "بَعْدَ التَّثْبِيتِ، نُنَظِّفُ الحُزَمَ الفَائِضَةَ، ثُمَّ نَقُومُ بِإِطْلَاقِ اخْتِبَارٍ سَرِيعٍ عَبْرَ السَّطْرِ البرْمَجِيِّ. تذكَّرْ أَنَّ النَّمُوذَجَ سَيُقْرَأُ مِنْ مُجَلَّدِ الـ LLM الَّذِي جَهَّزْنَاهُ.",
+            html: '<div class="desc-text">تنظيف الحزم اليتيمة والملفات المؤقتة الآمنة لتوفير المساحة:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">apt autoremove -y && apt autoclean</div>' +
+                  '<div class="desc-text"><strong>💡 ملاحظة للاختبار الفوري:</strong> سيتعامل المحرك هنا مع ملف النموذج المتاح داخل مجلد التنزيلات المنظَّم سابقا.</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">llama-cli -m ~/storage/downloads/LLM/qwen2.5-0.5b-instruct-q4_k_m.gguf -p "من أنت؟" -n 64</div>'
+        },
+        {
+    sectionId: 2,
+    stepTitle: "الطريقة 2: جلب الإصدارات الجاهزة وتفكيكها",
+    clearPage: false,
+    narration: "الطَّرِيقَةُ الثَّانِيَةُ تَعْتَمِدُ عَلَى جَلْبِ المَلَفَّاتِ التَّنْفِيذِيَّةِ الجَاهِزَةِ لِمِعْمَارِيَّةِ أَنْدُرُويِد، لِمُوَاكَبَةِ آخِرِ التَّحْدِيثَاتِ دُونَ الحَاجَةِ لِلْبِنَاءِ المَحَلِّيِّ.",
+    html: '<div class="subtitle-1">الطريقة 2: تحميل الملفات التنفيذية المسبقة البناء (Releases)</div>' +
+          '<div class="desc-text">إذا كنت ترغب في مواكبة أحدث الإصدارات مباشرة من GitHub، تحقق أولًا من تطابق معمارية المعالج الفعلي، ثم قم بفك ضغط الحزمة الجاهزة داخل مجلد الحساب الرئيسي:</div>' +
+          '<div class="desc-text">أولًا: التحقق من معمارية النظام (يجب أن تظهر نتيجة الأمر التالي <span dir="ltr">aarch64</span>):</div>' +
+          '<div class="copy-box" onclick="copyText(this.textContent, event)">uname -m</div>' +
+          '<div class="desc-text">ثانيًا: تحميل الإصدار الخاص بـ Android</div>' +
+          '<div><a class="link-btn" href="https://github.com/ggerganov/llama.cpp/releases" target="_blank">صفحة إصدارات llama.cpp الرسمية</a></div>' +
+          '<div class="desc-text">ثالثًا: أدخل اسم الإصدار ثم نفذ أمر الاستخراج إلى مجلد المستخدم الرئيسي:</div>' +
+          '<div style="margin: 10px 0;">' +
+              '<input type="text" id="release_input" value="' + cRelease + '" oninput="updateRelease(this.value)" style="border-radius:4px; border:1px solid #ccc; padding:6px 10px; font-family:monospace;" dir="ltr" placeholder="مثال: llama-b10068" />' +
+          '</div>' +
+          '<div class="copy-box" onclick="copyText(this.textContent, event)">tar -xf ~/storage/downloads/<span data="release">' + cRelease + '</span>-bin-android-arm64.tar.gz -C ~</div>' +
+          '<div class="desc-text" style="color: #6c757d; font-size: 1rem;">💡 تنبيه: للتأكد من اسم الملف قبل الاستخراج، يمكنك استعراض الملفات عبر الأمر:</div>' +
+          '<div class="copy-box" onclick="copyText(this.textContent, event)">ls ~/storage/downloads/llama*.tar.gz</div>'
+},
+        {
+            sectionId: 2,
+            stepTitle: "الطريقة 2: معالجة خطأ ربط المكتبات الديناميكية",
+            clearPage: false,
+            narration: "عِنْدَ إِطْلَاقِ المِحْوَرِ، قَدْ يَفْشَلُ النِّظَامُ فِي التَّعَرُّفِ عَلَى المَكْتَبَاتِ المَدْمُوجَةِ. نَقُومُ بِتَعْرِيفِ مُمَرِّ المَكْتَبَاتِ الدِّينامِيكِيِّ لِتَصْحِيحِ مَسَارِ التَّشْغِيلِ.",
+            html: '<div class="desc-text">انتقل إلى مجلد الإصدار المستخرج واستعرض محتوياته للتأكد:</div>' +
+          '<div style="margin: 10px 0;">' +
+              '<input type="text" id="release_input" value="' + cRelease + '" oninput="updateRelease(this.value)" style="border-radius:4px; border:1px solid #ccc; padding:6px 10px; font-family:monospace;" dir="ltr" placeholder="مثال: llama-b10068" />' +
+          '</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~/<span data="release">' + cRelease + '</span> && ls && ./llama-cli</div>' +
+                  '<div class="desc-text" style="color: #6c757d; font-size: 1rem;">💡 تنبيه: استبدل <span dir="ltr">llama-b10068</span> باسم المجلد الفعلي الذي تم إنشاؤه، وتأكد منه عبر الأمر <span dir="ltr">ls ~</span></div>' +
+           '<div class="desc-text">⚠️ <strong>ظهور خطأ الربط:</strong> في حال استدعاء الأداة وظهور الخطأ التالي:<br/>' +
+  '<code style="direction:ltr; display:block; background:#fff5f5; color:#c92a2a; padding:8px; border-radius:4px; font-family:monospace; margin:8px 0;">CANNOT LINK EXECUTABLE "./llama-cli": library "libllama-cli-impl.so" not found</code></div>' +
+
+'<div class="desc-text">قم بتعريف المتغير البيئي لإعلام النظام بمكان ملفات الربط الديناميكي (<span dir="ltr">.so</span>) المتواجدة في مجلد الإصدار الحالي:</div>' +
+'<div class="copy-box" onclick="copyText(this.textContent, event)">export LD_LIBRARY_PATH=~/<span data="release">' + cRelease + '</span>:$LD_LIBRARY_PATH</div>' +
+
+'<div class="desc-text" style="margin-top: 12px; font-size: 0.9rem; color: #495057;">' +
+  '💡 <strong>توضيح:</strong><br/>' +
+  '• يُستخدم المتغير <span dir="ltr">LD_LIBRARY_PATH</span> لتوجيه النظام للبحث عن المكتبات المطلوبة داخل مسار معين قبل المسارات الافتراضية.<br/>' +
+  '• <strong>أبرز الاستخدامات:</strong> تشغيل برامج تعتمد على مكتبات مخصصة غير مثبتة بالنظام، اختبار إصدارات مكتبات مختلفة عن الافتراضية، أو أثناء التطوير والبناء المحلي (Local Builds).<br/>' +
+  '• يمكن تحديد مسار البحث بـ:<br/>' +
+'  <strong>1. استخدام النقطة <span dir="ltr">(.)</span></strong> للبحث في مجلد العمل الحالي أيًا كان:<br/>' +
+'  <code style="direction:ltr; text-align:left; display:block; background:#f1f3f5; color:#333; padding:4px 8px; border-radius:3px; font-family:monospace; margin:4px 0 8px 0; word-break:break-all;">export LD_LIBRARY_PATH=.:$LD_LIBRARY_PATH</code>' +
+'  <strong>2. استخدام المسار الكامل للمجلد</strong> (Absolute Path):<br/>' +
+'  <code style="direction:ltr; text-align:left; display:block; background:#f1f3f5; color:#333; padding:4px 8px; border-radius:3px; font-family:monospace; margin:4px 0; word-break:break-all;">export LD_LIBRARY_PATH=/full/path/to/libs:$LD_LIBRARY_PATH</code>'+
+'</div>' +
+
+'<div class="desc-text" style="margin-top: 10px; font-size: 0.88rem; color: #856404; background-color: #fff3cd; border: 1px solid #ffeeba; padding: 10px; border-radius: 4px;">' +
+  '⚠️ <strong>تنبيه:</strong><br/>' +
+  'تجنب إضافة المسار بالنقطة <span dir="ltr">(.)</span> في ملفات إعداد الجلسة، لأن ذلك قد يسمح بتحميل مكتبات ضارة تلقائيًا إذا وُجدت في مجلد العمل الحالي.<br/>' +
+  '<strong>الممارسة الأفضل:</strong>استخدم المسار الكامل المطرد <span dir="ltr">/full/path/to/libs</span>، أو نفّذ الأمر مباشرة قبل الأداة بدون export في سطر واحد:<br/>' +
+  '<code style="direction:ltr; display:block; background:#fff; color:#d63384; padding:6px; border-radius:3px; font-family:monospace; margin-top:6px;">LD_LIBRARY_PATH=/full/path/to/libs ./llama-cli</code>' +
+'</div>'
+       +
+                  '<div class="desc-text">تنفيذ اختبار الفحص السريع للتأكد من استجابة الملفات بنجاح والتحقق من عمل المحرك محليًا:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">~/<span data="release">' + cRelease + '</span>/./llama-cli -m ~/storage/downloads/LLM/qwen2.5-0.5b-instruct-q4_k_m.gguf -p "من أنت؟" -n 64</div>' +
+                  '<div class="desc-text" style="color: #6c757d; font-size: 1rem;">💡 تنبيه: استبدل المسار باسم ونوع النموذج الفعلي لديك. إذا كان المسار يحتوي على فراغات، ضع المسار كاملًا بين علامتي تنصيص مع استخدام المتغير الكبير، مثل: <code style="direction:ltr; display:inline-block;">-m "$HOME/storage/downloads/my folder/my model.gguf"</code></div>'
+        },
+        {
+            sectionId: 2,
+            stepTitle: "الطريقة 3: البناء اليدوي الكامل من المصدر",
+            clearPage: false,
+            narration: "الطَّرِيقَةُ الثَّالثةُ هِيَ البِنَاءُ الكَامِلُ مِنَ المَصْدَرِ. سَتَأْخُذُ وَقْتًـا، لَكِنَّ تَعَلُّمَهَا مِثَالِيٌّ لأَخْذِ فِكْرَةٍ عَنِ التَّجْمِيعِ البَرْمَجِيِّ وَتَطْبِيقِهَا عَلَى أَنْظِمَةِ لِينُوكْس الأُخْرَى.",
+            html: '<div class="subtitle-1">الطريقة 3: استنساخ الكود المصدري وبنائه يَدَوِيًّـا (CMake)</div>' +
+                  '<div class="desc-text">هذه الطريقة ستأخذ وقتًـا أثناء المعالجة، لكن تعلمها يمنحك فهمًـا عميقًـا لكيفية تجميع المشاريع البرمجية الكبيرة وتطبيقها على أجهزة لينوكس المختلفة:</div>'
+        },
+       {
+            sectionId: 2.5,
+            stepTitle: "تَنْبِيهٌ وَمُلاَحَظَاتٌ هَامَّةٌ حَوْلَ البِنَاءِ مِنَ المَصْدَرِ",
+            clearPage: false,
+            narration: " عَمَلِيَّةُ البِنَاءِ مِنَ المَصْدَرِ تَأْخُذُ وَقْتًـا يَعْتَمِدُ عَلَى كَفَاءَةِ هَاتِفِكَ. نَلْجَأُ لِهَذِهِ الطَّرِيقَةِ لِدَوَاعِي التَّطْوِيرِ، أَوْ لِتَجْرِبَةِ المِزَايَا الحَدِيثَةِ. لَكِنْ كُنْ مُسْتَعِدًّـا لِمُوَاجَهَةِ أَخْطَاءِ التَّجْمِيعِ وَمُعَالَجَتِهَا إذا طَرَأَت.",
+            html: '<div class="subtitle-1">⚠️ تنبيهات ودواعي الاستخدام قبل البدء:</div>' +
+                  '<div class="desc-text">' +
+                      '<ul>' +
+                          '<li><b>الوقت والجهد:</b> استخراج وبناء الكود المصدري يستهلك موارد الجهاز، ويتوقف الزمن على قوة المعالج لديك.</li>' +
+                          '<li><b>متى تستخدم هذه الطريقة؟</b> عند الرغبة في المساهمة في تطوير المشروع، أو الاكتفاء بتفعيل ميزات محددة من المشروع، أو للحصول على أحدث التحديثات اليومية.</li>' +
+                          '<li><b>إدارة الأخطاء (Troubleshooting):</b> البناء المباشر قد لا يخلو من التوقف المفاجئ (Compilation Errors)؛ يتطلب ذلك حُسن التعامل مع الاعتماديات (Dependencies) واستخدام التجربة والخطأ لتجاوز عقبات البيئة.</li>' +
+                      '</ul>' +
+                  '</div>'
+        }, 
+      {
+            sectionId: 2,
+            stepTitle: "الطريقة 3: تثبيت الأدوات وإطلاق البناء الكامل",
+            clearPage: false,
+            narration: "نُثَبِّتُ الحُزَمَ اللازِمَةَ ثُمَّ نُطْلِقُ أَمْرَ التَّجْمِيعِ التَّلْقَائِيِّ، وَقَدْ تَسْتَغْرِقُ العَمَلِيَّةُ ساعةً حَسَبَ قُدْرَةِ عَتَادِ المُعَالِجِ.",
+            html: '<div class="desc-text"> أولًا: تثبيت أدوات التطوير المساعدة:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">pkg install -y clang cmake git</div>' +
+                  '<div class="desc-text">ثانيًا، جلب مستودع الكود المصدري إلى المجلد الرئيسي والقيام بعملية التجميع البرمجي:</div>' +
+                  '<div class="test-case-box" style="border-right-color: #ffc107; font-size: 1rem;">' +
+  '⏳ <strong>ملاحظة:</strong> عملية البناء والتجميع قد تستغرق حوالي <strong>60 دقيقة</strong> اعتمادًا على كفاءة معالج جهازك الفعلي، اترك الهاتف حتى يكتمل التجميع تمامًا.' +
+'</div>' +
+
+'<div class="test-case-box" style="border-right-color: #0d6efd; font-size: 0.95rem; margin-top: 10px;">' +
+  '📊 <strong>حالة اختبار فعلية:</strong><br>' +
+  '• <strong>الإصدار:</strong> b10087-1f66c3ce1 (تاريخ 22/07/2026)<br>' +
+  '• <strong>حجم المستودع:</strong> 410.06 MB<br>' +
+  '• <strong>مدة البناء:</strong> 55 دقيقة<br>' +
+                  '</div><div class="desc-text">' +
+                      '<p><b>1️⃣ الخيار الموصى به (الإصدار المستقر والمختبر - Recommended):</b></p>' +
+                      '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~ && git clone --branch b10087 --depth 1 https://github.com/ggml-org/llama.cpp.git\n' +
+                      'cd llama.cpp\n' +
+                      'cmake -B build -DCMAKE_BUILD_TYPE=Release\n' +
+                      'cmake --build build --config Release -j$(nproc)</div>' +
+                      
+                      '<p style="margin-top: 15px;"><b>2️⃣ خيار الحصول على أحدث نسخة (Latest Master Branch):</b></p>' +
+                      '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~ && git clone https://github.com/ggml-org/llama.cpp.git\n' +
+                      'cd llama.cpp\n' +
+                      'cmake -B build -DCMAKE_BUILD_TYPE=Release\n' +
+                      'cmake --build build --config Release -j$(nproc)</div>' +
+                      
+                      '<div><blockquote style="margin-top: 10px; font-size: 0.9em; opacity: 0.85;">' +
+                          '💡 <b>ملاحظة:</b> يقوم الأمر <code dir=ltr>-j$(nproc)</code> باستغلال جميع أنوية المعالج المتاحة في الجهاز وتم استخدامه لتقليل وقت التجميع.' +
+                      '</blockquote>' +
+                  '</div>'
+        },
+        {
+            sectionId: 2,
+            stepTitle: "الطريقة 3: اختبار المحرك من مسار البناء",
+            clearPage: false,
+            narration: "بَعْدَ اكْتِمَالِ التَّجْمِيعِ، سَتَكُونُ المَلَفَّاتُ التَّنْفِيذِيَّةُ دَاخِلَ مُجَلَّدِ البِنَاءِ. نَقُومُ بِالانْتِقَالِ إِلَيْهِ وَاخْتِبَارِ اسْتِجَابَةِ النَّمُوذَجِ.",
+            html: '<div class="desc-text">بعد اكتمال البناء بنجاح، ستجد الملفات التنفيذية الناتجة مستقرة داخل المجلد الفرعي (<span dir="ltr">build/bin</span>)، انتقل للمسار واختبر التشغيل للتأكد من استقرار الحزمة المبنية:</div>' +
+                 
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~/llama.cpp/build/bin && ./llama-cli -m $HOME/storage/downloads/LLM/qwen2.5-0.5b-instruct-q4_k_m.gguf -p "من أنت؟" -n 64</div>'
+        },
+       {
+            sectionId: 2,
+            stepTitle: "الطريقة 3: الأرشفة الاحتياطية وتنظيف الحزم",
+            clearPage: false,
+            narration: "يُمْكِنُكَ الِاكْتِفَاءُ بِالمَلَفَّاتِ المَبْنِيَّةِ فَقَطْ وَحَذْفُ المَصْدَرِ لِتَوْفِيرِ المِسَاحَةِ، ثُمَّ أَرْشَفَةُ النُّسْخَةِ وَحَذْفُ حُزَمِ البِنَاءِ.",
+            html: '<div class="desc-text">اختياري: للاحتفاظ بمخرجات البناء النهائية فقط (الخفيف) وحذف السورس كود لتوفير المساحة:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~ && mv llama.cpp/build ~/llama-build-temp && rm -rf llama.cpp && mkdir llama.cpp && mv ~/llama-build-temp llama.cpp/build</div>' +
+                  '<div class="desc-text">أخذ نسخة احتياطية مضغوطة للحفظ داخل مجلد التنزيلات (Downloads):</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~ && tar -czf llama.cpp.tar.gz llama.cpp/ && mv llama.cpp.tar.gz storage/downloads/</div>' +
+                  '<div class="desc-text">للاسترجاع لاحقًا عند الحاجة:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~ && tar -xzf ~/storage/downloads/llama.cpp.tar.gz</div>' +
+                  '<div class="desc-text">اختياري: إلغاء تثبيت حزم أدوات التطوير المساعدة وتنظيف الذاكرة:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">pkg uninstall clang cmake git -y && pkg clean</div>'
+        },
+        /* === SECTION IV: التفاعل عبر خادم الويب === */
+        {
+            sectionId: 3,
+            stepTitle: "IV- مقدمة خادم الويب والواجهات الحديثة",
+            clearPage: true,
+            narration: "نَنْتَقِلُ الآنَ إِلَى التَّفَاعُلِ عَبْرَ خَادِمِ الوِيبِ LLama-server. تَمْنَحُنَا الوَاجِهَاتُ الحَدِيثَةُ لِلْمُحَرِّكِ تَحَكُّمًـا كَامِلًا فِي السِّيَاقِ وَالمَعَامِلاَتِ.",
+            html: '<h2>رابعًا: التفاعل عبر خادم الويب (llama-server)</h2>' +
+                  '<div class="desc-text">يتيح خادم الويب المدمج تحويل الهاتف إلى خادم ذكاء اصطناعي محلي، حيث يوفر واجهة رسومية تفاعلية مدمجة للدردشة والتحكم الكامل في الخصائص التقنية من المتصفح.</div>'
+        },
+        {
+            sectionId: 3,
+            stepTitle: "حل مشكلة واجهة الويب (404 File Not Found) وإعداد المسار",
+            clearPage: false,
+            narration: "فِي الإِصْدَارَاتِ الحَدِيثَةِ، قَدْ تَظْهَرُ رِسَالَةُ الخَطَأِ File Not Found عِنْدَ فَتْحِ الرَّابِطِ. لِحَلِّ ذَلِكَ، نَقُومُ بِتَحْمِيلِ حُزْمَةِ المَلَفَّاتِ الرَّسُومِيَّةِ وَاسْتِخْرَاجِهَا فِي مُجَلَّدٍ مُخَصَّصٍ.",
+            html: '<div class="subtitle-1">حل مشكلة واجهة الويب (Web UI Setup)</div>' +
+                  '<div class="desc-text">في التحديثات الأخيرة لـ llama.cpp، يظهر خطأ <code dir="ltr">404 File Not Found</code> عند زيارة الرابط لأن ملحقات الواجهة تُحمل منفصلة. لإصلاح ذلك:</div>' +
+                  '<div class="desc-text">1. قم بتنزيل حزمة الواجهة الرسومية <code dir="ltr">dist.tar.gz</code> من الرابط التالي إلى مجلد التنزيلات (Downloads):</div>' +
+                  '<div><a class="link-btn" href="https://huggingface.co/buckets/ggml-org/llama-ui/resolve/latest/dist.tar.gz?download=true" target="_blank">تنزيل ملفات الواجهة الرسومية (dist.tar.gz)</a></div>' +
+                  '<div class="desc-text">2. قم بإنشاء مجلد باسم <code dir="ltr">webui</code> واستخراج الملفات إليه عبر تنفيذ الأمر التالي:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">mkdir -p ~/webui && tar -xzf $HOME/storage/downloads/dist.tar.gz -C ~/webui</div>'
+        },
+        {
+            sectionId: 3,
+            stepTitle: "إطلاق الخادم والاختبار المباشر المشترك",
+            clearPage: false,
+            narration: "نَقُومُ الآنَ بِإِطْلَاقِ خَادِمِ الِاسْتِضَافَةِ المَحَلِّيِّ مَعَ تَحْدِيدِ مَسَارِ المَكْتَبَاتِ وَالوَاجِهَةِ. بَعْدَ التَّشْغِيلِ، يُمْكِنُكَ فَتْحُ الوَاجِهَةِ مِنْ نَفْسِ الهَاتِفِ أَوْ عَبْرَ جِهَازٍ آخَرَ.",
+            html: '<div class="subtitle-1">تشغيل سيرفر الاستضافة والاختبار الفعلي</div>' +
+                  '<div class="desc-text">ملاحظة مهمة: تتطلب الإصدارات الحديثة ربط المكتبات عبر <code dir="ltr">LD_LIBRARY_PATH</code> مع إضافة خيار <code dir="ltr">--path ~/webui</code> لتمرير مسار الواجهة الرسومية.</div>' +
+                  '<div class="desc-text">إذا استخدمتَ الطريقة الأولى:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">llama-server -m $HOME/storage/downloads/LLM/qwen2.5-0.5b-instruct-q4_k_m.gguf -c 2048 -t 4 --path ~/webui</div>' +
+                  '<div class="desc-text">إذا استخدمتَ الطريقة الثانية أو الثالثة، توجه إلى المجلد واضبط المسارات ثم شغل الخادم:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~/<span data="release">' + cRelease + '</span> && export LD_LIBRARY_PATH=~/<span data="release">' + cRelease + '</span>:$LD_LIBRARY_PATH</div>' +
+                  '<div class="desc-text">أو</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cd ~/llama.cpp/build/bin && export LD_LIBRARY_PATH=~/llama.cpp/build/bin:$LD_LIBRARY_PATH</div>' +
+                  '<div class="desc-text">ثم تشغيل الخادم:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">./llama-server -m $HOME/storage/downloads/LLM/qwen2.5-0.5b-instruct-q4_k_m.gguf -c 2048 -t 4 --path ~/webui</div>' +
+                  '<div class="desc-text">قم بفتح المتصفح وتوجه للرابط التالي للتفاعل مع الواجهة الرسومية:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">http://127.0.0.1:8080</div>' +
+                  '<div><a class="link-btn" href="http://127.0.0.1:8080" target="_blank">http://127.0.0.1:8080</a></div>' +
+                  '<div class="test-case-box" style="border-right-color: #20c997; font-size: 1rem;">' +
+                  '🌐 <strong>ميزة الربط المشترك:</strong> يمكنك فتح هذه الواجهة التفاعلية بالكامل من أي جهاز آخر (حاسوب أو هاتف) متصل معك على نفس نقطة الاتصال اللاسلكية (Hotspot)، وذلك عبر استبدال <code dir="ltr">127.0.0.1</code> بالعنوان المحلي لهاتفك الفعلي (IP Address).' +
+                  '</div>'
+        },
+        {
+            sectionId: 3,
+            stepTitle: "إغلاق خادم النموذج",
+            clearPage: false,
+            narration: "بَعْدَ الِانْتِهَاءِ مِنَ التَّجْرِبَةِ، تَأَكَّدْ مِنْ إِغْلَاقِ المُحَرِّكِ لِتَحْرِيرِ مَوَارِدِ الجِهَازِ كَامِلَةً عَبْرَ الضَّغْطِ عَلَى كُنْتُرُولْ سِي.",
+            html: '<div class="subtitle-1">إنهاء الجلسة وإغلاق المحرك</div>' +
+                  '<div class="desc-text">بعد الانتهاء من العمل مع النموذج، تأكد من إغلاق جلسة الخادم لتحرير موارد المعالج وذاكرة الهاتف (RAM) . توجه لـ Termux واضغط على <span dir=ltr>Ctrl+C</span></div>' +
+                  '<div class="desc-text" style="color: #6c757d; font-size: 1rem;">💡 تنبيه: قد تحتاج للضغط على الاختصار <strong>مرتين متتاليتين</strong> في بعض الأحيان لإجبار الطرفية على قطع الاتصال وتأكيد الإغلاق النهائي.</div>'
+        },
+
+        /* === SECTION V: سكربت الأتمتة المساعد === */
+        {
+            sectionId: 4,
+            stepTitle: "V- مقدمة سكربت الأتمتة الديناميكي",
+            clearPage: true,
+            narration:"نَنْتَقِلُ الآنَ إِلَى إِنْشَاءِ سِكْرِبْتِ الأَتْمَتَةِ المُسَاعِدِ؛ حَيْثُ سَنَصْنَعُ أَدَاةً لِاخْتِيَارِ النَّمُوذَجِ، وَضَبْطِ بَعْضِ الإِعْدَادَاتِ، وَتَنْفِيذِ الإِجْرَاءَاتِ اللَّازِمَةِ آلِيًَّـا.",
+            html: '<h2>خامسًا: سكربت الأتمتة <i>automation</i> المساعد وتكامل الأدوات (Termux:Widget)</h2>' +
+                  '<div class="desc-text">لتجنب عناء البحث عن الأوامر وكتابة المسارات، سنستخدم سكربت Bash يقوم بفحص مجلد النماذج، ويمنح قائمة مرقمة لاختيار النموذج، ويتيح تحديد حجم السياق وعدد الأنوية ديناميكيًّا، ثم يشغل الخادم ويفتح المتصفح</div>'
+        },
+        {
+            sectionId: 4,
+            stepTitle: "شفرة سكربت الأتمتة المخصصة ديناميكيًا",
+            clearPage: false,
+            narration: "إِلَيْكُمْ كُودَ السِّكْرِبْتِ كَامِلًا. تَذَكَّرْ تَعْدِيلَ مَسَارِ المُحَرِّكِ حَسَبَ طَرِيقَةِ التَّثْبِيتِ الَّتِي اعْتَمَدْتَهَا.",
+            html: '<div class="subtitle-1">📋 مولد شفرة السكربت التفاعلي</div>' +
+                  '<div class="desc-text">اختر طريقة التثبيت التي اعتمدتها لتوليد شفرة السكربت المناسبة تلقائيًا:</div>' +
+                  '<div style="background: rgba(0, 123, 255, 0.05); padding: 12px; border-radius: 6px; border: 1px solid rgba(0, 123, 255, 0.2); margin-bottom: 12px;">' +
+                    '<div style="font-weight: bold; margin-bottom: 8px;">1. حدد طريقة تثبيت llama.cpp:</div>' +
+                    '<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;">' +
+                      '<label style="cursor:pointer;"><input type="radio" name="llama_method" value="pkg" checked onchange="updateScriptTemplate()"> طريقة 1 (pkg install)</label>' +
+                      '<label style="cursor:pointer;"><input type="radio" name="llama_method" value="release" onchange="updateScriptTemplate()"> طريقة 2 (إصدار مسبق البناء)</label>' +
+                      '<label style="cursor:pointer;"><input type="radio" name="llama_method" value="build" onchange="updateScriptTemplate()"> طريقة 3 (البناء المحلي من الكود المصدري)</label>' +
+                    '</div>' +
+                    '<div id="build_path_container" style="display:none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #ccc;">' +
+                      '<label style="display:block; margin-bottom: 4px;">اسم مجلد llama.cpp المستخرج:</label>' +
+                      '<input type="text" id="llama_folder_name" value="llama-b10068" oninput="updateScriptTemplate()" style="width:100%; max-width:300px; padding:4px 8px; border-radius:4px; border:1px solid #ccc; font-family:monospace;" dir="ltr" placeholder="مثال: llama-b10068" />' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="copy-box" id="dynamic_script_box" style="white-space: pre; font-family: monospace; overflow-x: auto; text-align: left; direction: ltr; max-height: 380px;" onclick="copyText(this.textContent, event)">' +
+                  '</div>'
+        },
+        {
+            sectionId: 4,
+            stepTitle: "خيارات إنشاء وحفظ ملف السكربت",
+            clearPage: false,
+            narration: "إِلَيْكُمْ ثَلَاثَ طُرُقٍ مُخْتَلِفَةٍ لِإِنْشَاءِ المِلَفِّ وَحِفْظِهِ دَاخِلَ مُجَلَّدِ الِاخْتِصَاراتِ.",
+            html: '<div class="subtitle-1">طرق إنشاء ملف السكربت وحفظه</div>' +
+                  '<div class="desc-text">اختر إحدى الطرق الثلاث التالية لإنشاء ملف السكربت باسم <code style="color:#007bff;">llama_models.sh</code> داخل مجلد الاختصارات المخصص للنظام <code dir="ltr">~/.shortcuts/</code>:</div>' +
+                  
+                  // الخيار الأول
+                  '<div style="margin-bottom: 15px; padding: 10px; border: 1px dashed #007bff; border-radius: 4px;">' +
+                  '<strong>الخيار 1 (الواجهة الرسومية عبر تطبيق Acode):</strong><br/>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:5px;">أنشئ الملف، وافتحه عبر محررك الرسومي، ثم انقل الملف الجاهز إلى مجلد الاختصارات وامنحه صلاحية التنفيذ:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">touch ~/storage/downloads/llama_models.sh \n#termux-open ~/storage/downloads/llama_models.sh</div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:5px;">قم بلصق محتوى السكربت بالكامل داخله وحفظه، ثم نفذ أوامر النقل والترخيص التلقائي:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">mkdir -p ~/.shortcuts && mv ~/storage/downloads/llama_models.sh ~/.shortcuts/ && chmod +x ~/.shortcuts/llama_models.sh</div>' +
+                  '</div>' +
+                  
+                  // الخيار الثاني
+                  '<div style="margin-bottom: 15px; padding: 10px; border: 1px dashed #28a745; border-radius: 4px;">' +
+                  '<strong>الخيار 2 (المحرر النصي السريع Nano):</strong><br/>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:5px;">افتح محرر الطرفية المباشر لإنشاء وتعديل الملف في مساره الصحيح:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">mkdir -p ~/.shortcuts && nano ~/.shortcuts/llama_models.sh</div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:5px;">بعد لصق شفرة السكربت، اضغط للحفظ والخروج بالتتابع: <code dir="ltr">Ctrl+O</code> ثم <code dir="ltr">Enter</code>، يليه <code dir="ltr">Ctrl+X</code>، ثم رخص الملف:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">chmod +x ~/.shortcuts/llama_models.sh</div>' +
+                  '</div>' +
+                  
+                  // الخيار الثالث
+                  '<div style="margin-bottom: 15px; padding: 10px; border: 1px dashed #ffc107; border-radius: 4px;">' +
+                  '<strong>الخيار 3 (الحقن المباشر عبر Heredoc):</strong><br/>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top:5px;">يمكنك كتابة السكربت وتمريره بالكامل من داخل سطر الأوامر مباشرة:</div>' +
+                  '<div class="copy-box" onclick="copyHeredocScript(event)">mkdir -p ~/.shortcuts\ncat > ~/.shortcuts/llama_models.sh << \'EOF\'\n' +
+                  '# سيتم إدراج كود السكربت المولد تلقائيًا هنا\nEOF\nchmod +x ~/.shortcuts/llama_models.sh</div>' +
+                  '</div>'
+        },
+
+        /* === SECTION VI: خاتمة وتعمق هندسي === */
+        {
+            sectionId: 5,
+            stepTitle: "VI- نظرة للمستقبل وإلهام التطوير",
+            clearPage: true,
+            narration: "نَصِلُ الآنَ إِلَى التَّعَمُّقِ الهَنْدَسِيِّ. هَذِهِ التَّجْرِبَةُ هِيَ خُطْوَتُكَ الأُولَى لِإِلْهَامِكَ بِدُخُولِ هَذَا العَالَمِ، وَالتَّفْكِيرِ فِي صِنَاعَةِ نَمُوذَجِكَ الخَاصِّ مُسْتَقْبَلًا.",
+            html: '<h2>سادسًا: تعمق هندسي</h2>' +
+                  '<div class="desc-text">إن تشغيل هذه النماذج محليًّا على هاتفك ليس مجرد تجربة عابرة، بل هو خطوتك الأولى لفهم بنية الذكاء الاصطناعي التوليدي وإلهامك للدخول إلى هذا العالم الواسع، لتكون مستعدًّا في المستقبل لصناعة وتطويع الموديل الخاص بك بما يناسب احتياجاتك الشَخصِيَّة.</div>'
+        },
+        {
+            sectionId: 5,
+            stepTitle: "المعاملات التقنية الأربعة الأساسية",
+            clearPage: false,
+            narration: "لِنَظْرَةٍ عَنْ قُرْبٍ، نَسْتَعْرِضُ بِإِيجَازٍ المُعَامِلاَتِ الأَسَاسِيَّةَ الأَرْبَعَةَ الَّتِي اعْتَمَدْنَا عَلَيْهَا لِضَبْطِ أَدَاءِ النَّمُوذَجِ.",
+            html: '<div class="subtitle-1">المعاملات التقنية الأربعة الأساسية وضبط الأداء</div>' +
+                  '<div class="desc-text">عند إطلاق السيرفر أو الأداة، ركزنا على ضبط أربعة معاملات أساسية للتحكم بالذاكرة والأداء البرمجي:</div>' +
+                  '<ul>' +
+                    '<li><code dir="ltr">-m</code> : <strong>إلزامي وضروري؛</strong> لتحديد مسار ملف النموذج المراد تشغيله.</li>' +
+                    '<li><code dir="ltr">-t</code> : <strong>عدد خيوط المعالجة (Threads)؛</strong> ويُفضل ضبطه ليطابق عدد الأنوية الحقيقية المخصصة للأداء.</li>' +
+                    '<li><code dir="ltr">-c</code> : <strong>حجم سياق الذاكرة (Context Size)؛</strong> يحدد طول المحادثة الممتدة التي يتذكرها النموذج.</li>' +
+                    '<li><code dir="ltr">--repeat-penalty</code> : <strong>عقوبة التكرار؛</strong> لمنع النموذج من تكرار الجمل تلقائيًّا (يُفضل تركها الافتراضية).</li>' +
+                  '</ul>'
+        },
+        {
+            sectionId: 5,
+            stepTitle: "التعلم الذاتي عبر خيارات الاستكشاف",
+            clearPage: false,
+            narration: "لِمُوَاكَبَةِ الخِيَارَاتِ وَالتَّعَلُّمِ بِالـوَتِيرَةِ الَّتِي تُنَاسِبُكَ، يُمْكِنُكَ اسْتِعْرَاضُ مِلَفِّ المُسَاعَدَةِ الشَّامِلِ لِمَعْرِفَةِ خِيَارَاتِ المِنْفَذِ وَالمُضِيفِ.",
+            html: '<div class="desc-text">💡 <strong>إضاءة للتعلم الذاتي:</strong> عالم خيارات المحرك واسع جدًا؛ نلهمك لاستكشاف بقية المعاملات بالوتيرة التي تناسب اهتماماتك (مثل تخصيص الشبكة عبر <code dir="ltr">--host</code> و <code dir="ltr">--port</code>) من خلال استدعاء أمر المساعدة الشامل للاطلاع الذاتي المفتوح:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">./llama-cli --help</div>'
+        },
+        {
+            sectionId: 5,
+            stepTitle: "أوامر فحص العتاد والتحكم المتقدم",
+            clearPage: false,
+            narration: "وَأَخِيرًا، إِلَيْكُمْ أَدَوَاتٍ تَشْخِيصِيَّةً مُتَقَدِّمَةً لِفَحْصِ مُوَاصَفَاتِ مُعَالِجِ الهَاتِفِ وَحَجْمِ الذَّاكِرَةِ، مَعَ أَمْثِلَةٍ لِتَخْصِيصِ أَنْوِيَةٍ مُعَيَّنَةٍ لِلْعَمَلِ.",
+            html: '<div class="subtitle-1">أوامر الفحص والتحكم المتقدم في موارد العتاد</div>' +
+                  '<div class="desc-text">إليك ثلاثة أوامر تشخيصية أساسية لتعرف مواصفات جهازك (المعالج والذاكرة) بدقة وعن قرب:</div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-bottom: 2px;">1. معرفة عدد الأنوية الإجمالي المتاحة للنظام:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">nproc</div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top: 5px; margin-bottom: 2px;">2. عرض البنية التفصيلية وتوزيع أنوية المعالج (Architecture):</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">lscpu</div>' +
+              '<div class="copy-box" onclick="copyText(this.textContent, event)">cat /proc/cpuinfo</div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top: 5px; margin-bottom: 2px;">3. قراءة حجم الذاكرة العشوائية الإجمالية الحقيقية (RAM):</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">cat /proc/meminfo | grep MemTotal</div>' +
+                  '<div class="desc-text" style="margin-top: 15px;"><strong>معرفة عنوان الـ IP المحلي للهاتف على الشبكة (للاتصال من أجهزة أخرى):</strong></div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">ifconfig</div>'+
+                  
+                  '<div class="desc-text" style="margin-top: 15px;">🛠️ <strong>أساليب التحكم الهندسي المتقدم (Optimization):</strong></div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-bottom: 2px;">يمكنك إجبار المحرك على العمل على أنوية أداء محددة فقط (مثل النواتين السادسة والسابعة) لتفادي استهلاك بقية موارد النظام:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">taskset -c 6,7 ./llama-cli -m $HOME/storage/downloads/LLM/qwen2.5-0.5b-instruct-q4_k_m.gguf -p "من أنت؟"</div>' +
+                  '<div class="desc-text" style="font-size: 1rem; margin-top: 5px; margin-bottom: 2px;">أو رفع أولوية معالجة السيرفر في النظام لضمان استقرار قصوي وعدم قطعه من قِبل أندرويد:</div>' +
+                  '<div class="copy-box" onclick="copyText(this.textContent, event)">nice -n -20 ./llama-server -m $HOME/storage/downloads/LLM/qwen2.5-0.5b-instruct-q4_k_m.gguf</div>'
+        },
+      {
+            sectionId: 6,
+            stepTitle: "VI- دليل إرشاد اختيار نماذج GGUF من Hugging Face",
+            clearPage: true,
+            narration: "لِنَنْتَقِلْ الآنَ إِلَى دَلِيلٍ عَمَلِيٍّ يُسَاعِدُكَ عَلَى اخْتِيَارِ أيِّ نَمُوذَجٍ مَنَاسِبٍ لِهَاتِفِكَ عِنْدَ تَصَفُّحِ مَوْقِعِ Hugging Face.",
+            html: '<h2>كيف تختار أي نموذج GGUF مناسب لهاتفك من Hugging Face؟</h2>' +
+                  '<div class="desc-text">عند تصفح ألبومات النماذج على Hugging Face، ستواجه عشرات الملفات بأسماء مثل <code dir="ltr">F16</code> و <code dir="ltr">Q4_K_M</code> و <code dir="ltr">Q8_0</code>. إليك هذا الدليل لتحديد الملف المناسب لهاتفك بدقة دون السقوط في خطأ استهلاك الذاكرة.</div>' +
+                  '<div class="subtitle-1">1. تجنب صيغ F16 و F32 تمامًا على بيئات الهواتف</div>' +
+                  '<div class="desc-text">تجنب ملفات <strong>F16</strong> أو <strong>F32</strong> على بيئات التشغيل المحدودة مثل (Termux / Android):' +
+                  '<ul>' +
+                    '<li><strong>الحجم الضخم:</strong> تحتوي هذه الملفات على الأوزان الأصلية بترميز 16-bit بدون ضغط (Quantization).</li>' +
+                    '<li><strong>انهيار الذاكرة (OOM Crash):</strong> لن يتمكن الهاتف من تحميل هذه الأوزان إلى ذاكرة RAM، وسيقوم نظام أندرويد بإغلاق التطبيق فورًا (Out-Of-Memory Kill).</li>' +
+                  '</ul></div>' +
+                  '<div class="subtitle-1">2. علاقة: المعاملات (Parameters) ← حجم النموذج المستهدف ← الذاكر العشوائية للجهاز المستضيف (RAM)</div>' +
+                  '<div class="desc-text">لضمان عمل النموذج بسلاسة، احسب استهلاك الذاكرة كما يلي:</div>' +
+                  '<blockquote dir="rtl"><strong>إجمالي الذاكرة المطلوبة</strong> = حجم ملف GGUF + استهلاك نظام أندرويد (~1.5–2GB) + سياق النص (Context Buffer)</blockquote>' +
+                  '<div class="desc-text"><strong>قاعدة عامة:</strong> اجعل حجم ملف النموذج لا يتجاوز <strong>40% إلى 50%</strong> من إجمالي ذاكرة RAM بجهازك.</div>' +
+                  '<table>' +
+                    '<thead>' +
+                      '<tr><th>عدد المعاملات</th><th>حجم الملف التقريبي (Q4_K_M)</th><th>الذاكرة الأدنى المطلوبة</th><th>الأداء المتوقع</th></tr>' +
+                    '</thead>' +
+                    '<tbody>' +
+                      '<tr><td><strong>0.5B</strong></td><td>~350–400 MB</td><td>2GB - 3GB</td><td>سريع جدًّا واستجابة فورية</td></tr>' +
+                      '<tr><td><strong>1.5B – 3B</strong></td><td>~1.2GB – 2.0GB</td><td>4GB - 6GB</td><td>توازن ممتاز بين الذكاء والسرعة</td></tr>' +
+                      '<tr><td><strong>7B – 8B</strong></td><td>~4.2GB – 5.0GB</td><td>8GB - 12GB+</td><td>ثقيل، يحتاج معالجًا رائدًا وتبريدًا</td></tr>' +
+                    '</tbody>' +
+                  '</table>' +
+                  '<div class="subtitle-1">3. تفكيك شفرة أسماء التكميم (Quantization Breakdown)</div>' +
+                  '<div class="desc-text">يتكون اسم الملف من: <code dir="ltr">Q</code> + <code dir="ltr">[عدد البتات]</code> + <code dir="ltr">[طريقة الضغط]</code> + <code dir="ltr">[الحجم]</code>. مثال: <strong>Q4_K_M</strong> تعني 4-bit باستخدام K-means بحجم Medium.</div>' +
+                  '<table>' +
+                    '<thead>' +
+                      '<tr><th>الصيغة</th><th>تفكيك الرمز</th><th>متى تختارها؟</th></tr>' +
+                    '</thead>' +
+                    '<tbody>' +
+                      '<tr><td><strong>Q4_K_M</strong></td><td><strong>Q4:</strong> 4-bits لكل وزن<br><strong>K:</strong> مجموعات K-means<br><strong>M:</strong> Medium (تكميم متوازن)</td><td><strong>الخيار القياسي الموصى به.</strong> أفضل توازن بين الحفاظ على الجودة والسرعة واستهلاك RAM.</td></tr>' +
+                      '<tr><td><strong>IQ4_XS</strong></td><td><strong>I:</strong> I-Quantization (تكميم ذكي مصفوفاتي)<br><strong>4:</strong> 4-bits<br><strong>XS:</strong> Extra Small</td><td>ممتاز للهواتف ذات الذاكرة المحدودة، حجم أصغر قليلًا من Q4_K_M بنفس الأداء تقريبًا.</td></tr>' +
+                      '<tr><td><strong>Q5_K_M</strong></td><td><strong>Q5:</strong> 5-bits لكل وزن<br><strong>M:</strong> Medium</td><td>اختره إذا كان هاتفك يحتوي على 6GB–8GB RAM وتريد دقة لغوية أعلى قليلًا.</td></tr>' +
+                      '<tr><td><strong>Q8_0</strong></td><td><strong>Q8:</strong> 8-bits (ضغط خفيف)</td><td>استهلاك ذاكرة مرتفع، غير موصى به إلا للأجهزة القوية جدًّا (8GB+ RAM).</td></tr>' +
+                    '</tbody>' +
+                  '</table>' +
+                  '<div class="desc-text">💡 <strong>نصيحة:</strong> ابحث دائمًا عن النماذج التي تحمل كلمة <code dir="ltr">-Instruct</code> (مثل <code dir="ltr">Qwen2.5-3B-Instruct</code>) لأنها مخصصة للرد على الأسئلة واتباع التعليمات.</div>'
+        },
+        {
+            sectionId: 6,
+            stepTitle: "VII- المراجع والمصادر البرمجية (Bibliography)",
+            clearPage: false,
+            narration: "وَأَخِيرًا، هَذِهِ أَهَمُّ المَرَاجِعِ وَالمَقَالَاتِ العِلْمِيَّةِ لِمَنْ يَرْغَبُ فِي التَّعَمُّقِ أَكْثَرَ فِي هَنْدَسَةِ الضَّغْطِ وَالتَّكْمِيمِ.",
+            html: '<div class="subtitle-1">مراجع ومصادر للتعمق:</div>' +
+                  '<div class="desc-text">للإطلاع على التحليلات التقنية العميقة وفهم آليات Quantization والتفاصيل الدقيقة لترميزات GGUF:</div>' +
+                  '<ul>' +
+                    '<li><a href="https://www.sitepoint.com/quantization-explained-q4km-vs-awq-vs-fp16-for-local-llms/" target="_blank" rel="noopener">Quantization Explained: Q4_K_M vs AWQ vs FP16 for Local LLMs — SitePoint</a></li>' +
+                    '<li><a href="https://medium.com/@paul.ilvez/demystifying-llm-quantization-suffixes-what-q4-k-m-q8-0-and-q6-k-really-mean-0ec2770f17d3" target="_blank" rel="noopener">Demystifying LLM Quantization Suffixes: What Q4_K_M, Q8_0, and Q6_K Really Mean — Paul Ilvez (Medium)</a></li>' +
+                    '<li><a href="https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md" target="_blank" rel="noopener">llama.cpp Quantization Specifications &amp; K-quants Documentation — GitHub</a></li>' +
+                  '</ul>'
+        },
+
+        /* === SECTION VII: المراجع والآفاق المستقبلية === */
+        {
+            sectionId: 7,
+            stepTitle: "VII- رسالة ملهمة والمصادر المستخدمة",
+            clearPage: true,
+            narration: "وَإِذَا لَمْ تَكُنْ نَتَائِجُ النَّمُوذَجِ المُخْتَارِ بِالجَوْدَةِ المَطْلُوبَةِ، فَتَذَكَّرْ أَنَّ أَقْوَى النَّمَاذِجِ اليَوْمَ مِثْلَ جِيمِينِي وَدِيبْسِيكْ بَدَأَتْ كُلُّهَا مِنْ هَذِهِ اللَّبِنَاتِ الأُولَى.",
+            html: '<h2>خاتمة: المراجع، التقدير، والآفاق المستقبلية</h2>' +
+                  '<div class="desc-text">إذا لاحظت أن إجابات النماذج الصغيرة المُشغَّلة محليًّا ليست بالمستوى الخارق أو المأمول، فتذكر دائمًـا أن النماذج العملاقة والرائدة اليوم (مثل Gemini و DeepSeek) بدأت رحلتها وتطورها من هذه الأسس واللبنات الأولية تمامًا. التطور مستمر والتحسين الذاتي لا يتوقف!</div>'
+        },
+        {
+            sectionId: 7,
+            stepTitle: "قائمة المصادر والمراجع التقنية",
+            clearPage: false,
+            narration: "نَسْتَعْرِضُ المَصَادِرَ وَالمَقَالَاتِ التقْنِيَّةَ الَّتِي تَمَّ الِاعْتِمَادُ عَلَيْهَا فِي إِعْدَادِ هَذَا العَرْضِ.",
+            html: '<div class="subtitle-1">📚 المصادر والمراجع (Bibliography)</div>' +
+                  '<ul>' +
+                    '<li><strong>Llama.cpp Official Repository:</strong> <a href="https://github.com/ggerganov/llama.cpp" target="_blank" style="color:#0d6efd; text-decoration:underline;">github.com/ggerganov/llama.cpp</a></li>' +
+                    '<li><strong>Gist guide by EnigmaCurry:</strong> <a href="https://gist.github.com/EnigmaCurry/747f3da8a8e8d62fa7849f1beae5c307" target="_blank" style="color:#0d6efd; text-decoration:underline;">EnigmaCurry/llama.cpp Termux Guide</a></li>' +
+                    '<li><strong>Hugging Face GGUF Models Hub:</strong> <a href="https://huggingface.co/models?pipeline_tag=text-generation&library=gguf" target="_blank" style="color:#0d6efd; text-decoration:underline;">huggingface.co (GGUF Models)</a></li>' +
+                    '<li><strong>Termux & Termux-Widget Integration Articles:</strong> أدلة إعداد الاختصارات والواجهات للطرفية.</li>' +
+                    '<li><strong>Linux Process Optimization Guides:</strong> مقالات تخصيص الأنوية والأولويات (<code dir="ltr">nice</code> & <code dir="ltr">taskset</code>).</li>' +
+              '<li>https://github.com/ggml-org/llama.cpp/issues/24279#issuecomment-4709975502</li>'+
+                  '</ul>'
+        },
+      {
+            sectionId: 7,
+            stepTitle: "كلمة شكر وتقدير للمساعدين الذكيين والمساهمين",
+            clearPage: false,
+            narration: "يَتَقَدَّمُ صَاحِبُ العَرْضِ بِالشُّكْرِ وَالِامْتِنَانِ لِكُلِّ مَنْ سَاهَمَ فِي إِثْرَاءِ وَإِنْجَاحِ هَذَا العَمَلِ، مِنَ الوالِدَيْنِ الكَرِيمَيْنِ، إِلَى المَشَارِيعِ المَفْتُوحَةِ، وَالمُسَاعِدِينَ الذَّكِيَّيْنِ، والمُتابِعين لِتَقْدِيمِ المُلَاحَظَاتِ.",
+            html: '<div class="subtitle-1">🤝 كلمة شكر وتقدير (Acknowledgements)</div>' +
+                  '<div class="desc-text" style="background: rgba(33, 37, 41, 0.03); padding: 12px; border-radius: 6px; border-right: 4px solid #0d6efd;">' +
+                    'يتقدم صاحب هذا العَرْضِ بأسمى عبارات الشكر والتقدير لـ:' +
+                    '<ul style="margin-top: 8px; margin-bottom: 0;">' +
+                      '<li><strong>الوالدين الكريمين:</strong> لدعمهما وتشجيعهما المستمر لمواصلة هذا العمل .</li>' +
+                      '<li><strong>مجتمع المصادر المفتوحة:</strong> إلى كل من ساهم في تطوير الأدوات المفتوحة المصدر، خاصة فريق <code dir="ltr">llama.cpp</code> وفريق <code dir="ltr">Termux</code>.</li>' +
+                      '<li><strong>Gemini (Google):</strong> للمساعدة التقنية الشاملة، المراجعة الهندسيّة، وإيقاع الصياغة المتقن.</li>' +
+                      '<li><strong>DeepSeek:</strong> للمساهمة في توليد وبناء هيكل سكربت الأتمتة البرمجي.</li>' +
+                      '<li><strong>المتابعين والمراجعين:</strong> ولكل من سيخصص وقته لمراجعة هذا المحتوى وتقديم ملاحظاته لتطويره مستقبلًا.</li>' +
+                    '</ul>' +
+                  '</div>'
+        },  {
+            sectionId: 7,
+            stepTitle: "الخطوات القادمة والآفاق المستقبلية",
+            clearPage: false,
+            narration: "أَمَّا عَنِ الخُطُوَاتِ القَادِمَةِ، فَيُمْكِنُكُمُ التَّوَسُّعُ فِي تَقْنِيَّاتِ تحويل الصوت إلى نص، وَالنُّطْقِ الصَّوْتِيِّ، وَصَيْقَلَةِ النَّمَاذِجِ.",
+            html: '<div class="subtitle-1">🚀 الخطوات والآفاق القادمة (Suggested Next Steps)</div>' +
+                  '<div class="desc-text">المحطة القادمة للتطوير والتعمق في هذا المجال تشمل:</div>' +
+                  '<ul>' +
+                    '<li>🎙️ <strong>التحويل الصوتي (Whisper.cpp):</strong> تحويل الصوت إلى نصوص محليًّا وبسرعة فائقة.</li>' +
+                    '<li>🔊 <strong>النطق الصوتي (TTS - Text-to-Speech):</strong> دمج محركات توليد الكلام لتنطق إجابات النموذج محليًّا.</li>' +
+                    '<li>⚙️ <strong>صيقلة الضبط الدقيق (Fine-Tuning):</strong> تدريب النماذج وتطويعها على بيانات ومهمات خاصة محددة.</li>' +
+                  '</ul>'
+        }
+    ]
+};
+
+var llama_script_lines = [
+  "#!/data/data/com.termux/files/usr/bin/bash\n",
+  "# ============================================\n",
+  "# USER CONFIGURABLE VARIABLES\n",
+  "# ============================================\n",
+  'AI_MODEL_FOLDER="/data/data/com.termux/files/home/storage/downloads/LLM"\n',
+  "",
+  "# ============================================\n\n",
+  'RED=\'\\033[0;31m\'\nGREEN=\'\\033[0;32m\'\nYELLOW=\'\\033[1;33m\'\nBLUE=\'\\033[0;34m\'\nNC=\'\\033[0m\'\n\n',
+  'print_color() {\n    echo -e "${2}${1}${NC}"\n}\n\n',
+  'check_directory() {\n    if [ ! -d "$1" ]; then\n        print_color "Error: Directory \'$1\' does not exist!" "$RED"\n        exit 1\n    fi\n}\n\n',
+  'check_directory "$AI_MODEL_FOLDER"\ncheck_directory "$LLAMA_BUILD_PATH"\n\n',
+  'print_color "\\n🔍 Scanning for .gguf files in: $AI_MODEL_FOLDER" "$BLUE"\n',
+  'mapfile -t gguf_files < <(find "$AI_MODEL_FOLDER" -maxdepth 1 -type f -name "*.gguf" 2>/dev/null | sort)\n\n',
+  'if [ ${#gguf_files[@]} -eq 0 ]; then\n    print_color "❌ No .gguf files found in $AI_MODEL_FOLDER" "$RED"\n    exit 1\nfi\n\n',
+  'print_color "\\n📋 Available models:" "$GREEN"\n',
+  'for i in "${!gguf_files[@]}"; do\n    filename=$(basename "${gguf_files[$i]}")\n    size=$(du -h "${gguf_files[$i]}" | cut -f1)\n    printf "  ${YELLOW}%2d${NC}. %s ${BLUE}(%s)${NC}\\n" $((i+1)) "$filename" "$size"\ndone\n\n',
+  'while true; do\n    echo -ne "\\n${GREEN}Select model number [1-${#gguf_files[@]}]: ${NC}"\n    read -r selection\n    if [[ "$selection" =~ ^[0-9]+$ ]] && [ "$selection" -ge 1 ] && [ "$selection" -le "${#gguf_files[@]}" ]; then\n        selected_model="${gguf_files[$((selection-1))]}"\n        break\n    else\n        print_color "❌ Invalid selection." "$RED"\n    fi\ndone\n\n',
+  'model_filename=$(basename "$selected_model")\nprint_color "\\n✅ Selected: $model_filename" "$GREEN"\n\n',
+  'MAX_CONTEXT=4096\nwhile true; do\n    echo -ne "\\n${YELLOW}Enter context size -c [default: 2048, max: $MAX_CONTEXT]: ${NC}"\n    read -r context_input\n    if [ -z "$context_input" ]; then\n        context_size=2048\n        break\n    elif [[ "$context_input" =~ ^[0-9]+$ ]] && [ "$context_input" -ge 1 ] && [ "$context_input" -le "$MAX_CONTEXT" ]; then\n        context_size="$context_input"\n        break\n    else\n        print_color "❌ Invalid context." "$RED"\n    fi\ndone\n\n',
+  'MAX_THREADS=4\nwhile true; do\n    echo -ne "\\n${YELLOW}Enter thread count -t [default: 2, max: $MAX_THREADS]: ${NC}"\n    read -r thread_input\n    if [ -z "$thread_input" ]; then\n        thread_count=2\n        break\n    elif [[ "$thread_input" =~ ^[0-9]+$ ]] && [ "$thread_input" -ge 1 ] && [ "$thread_input" -le "$MAX_THREADS" ]; then\n        thread_count="$thread_input"\n        break\n    else\n        print_color "❌ Invalid threads." "$RED"\n    fi\ndone\n\n',
+  "",
+  "",
+  'print_color "\\n🚀 Running command:" "$BLUE"\n',
+  'print_color "  cd \\"$LLAMA_BUILD_PATH\\" && $server_command" "$YELLOW"\n\n',
+  'cd "$LLAMA_BUILD_PATH" || exit 1\n',
+  "",
+  'if [ ! -x "./llama-server" ] && ! command -v llama-server &> /dev/null; then\n    print_color "❌ llama-server not found or not executable" "$RED"\n    exit 1\nfi\n\n',
+  'print_color "\\n🔄 Starting llama-server... Press Ctrl+C to stop" "$GREEN"\n',
+  'eval "$server_command" &\nSERVER_PID=$!\nsleep 3\n',
+  'if kill -0 $SERVER_PID 2>/dev/null; then\n    print_color "\\n✅ Server started successfully!" "$GREEN"\n    if command -v termux-open-url &> /dev/null; then\n        termux-open-url "http://localhost:8080"\n    fi\n    wait $SERVER_PID\nelse\n    print_color "❌ Failed to start server." "$RED"\n    exit 1\nfi'
+];
+function updateScriptTemplate() {
+  var methodEl = document.querySelector('input[name="llama_method"]:checked');
+  var box = document.getElementById("dynamic_script_box");
+  var container = document.getElementById("build_path_container");
+  var folderInput = document.getElementById("llama_folder_name");
+
+  if (!methodEl || !box) return;
+
+  var method = methodEl.value;
+  var folderName = (folderInput && folderInput.value.trim()) ? folderInput.value.trim() : "llama-b10068";
+  var lines = llama_script_lines.slice();
+
+// Helper flag string to append --path if ~/webui exists
+  var webuiCheck = '$( [ -d "$HOME/webui" ] && echo "--path \\"$HOME/webui\\"" )';
+
+  if (method === "pkg") {
+    if (container) container.style.display = "none";
+    lines[5] = 'LLAMA_BUILD_PATH="/data/data/com.termux/files/usr/bin"\n';
+    lines[21] = 'server_command="llama-server -m \\"$selected_model\\" -c $context_size -t $thread_count ' + webuiCheck + '"\n';
+    lines[25] = "";
+  } else if (method === "release") {
+    if (container) container.style.display = "block";
+    lines[5] = 'LLAMA_BUILD_PATH="/data/data/com.termux/files/home/' + folderName + '"\n';
+    lines[21] = 'server_command="./llama-server -m \\"$selected_model\\" -c $context_size -t $thread_count ' + webuiCheck + '"\n';
+    lines[25] = 'export LD_LIBRARY_PATH="$LLAMA_BUILD_PATH":$LD_LIBRARY_PATH\n';
+  } else if (method === "build") {
+    if (container) container.style.display = "none";
+    lines[5] = 'LLAMA_BUILD_PATH="/data/data/com.termux/files/home/llama.cpp/build/bin"\n';
+    lines[21] = 'server_command="LD_LIBRARY_PATH=\\"$LLAMA_BUILD_PATH\\" ./llama-server -m \\"$selected_model\\" -c $context_size -t $thread_count ' + webuiCheck + '"\n';
+    lines[25] = "";
+  }
+
+  box.textContent = lines.join("");
+}
+
+function copyHeredocScript(event) {
+  if (event) event.stopPropagation();
+  var scriptContent = document.getElementById("dynamic_script_box") ? document.getElementById("dynamic_script_box").textContent : "";
+  var fullCommand = "mkdir -p ~/.shortcuts\ncat > ~/.shortcuts/llama_models.sh << 'EOF'\n" + scriptContent + "\nEOF\nchmod +x ~/.shortcuts/llama_models.sh";
+  copyText(fullCommand, event);
+}
+
+var currentStepIndex = -1;
+var logs = [];
+var hideTimeout = null;
+var controlPanelVisible = true;
+var secondsElapsed = 0;
+var timerInterval = null;
+
+function initEngine() {
+    buildMenu();
+    document.getElementById("slideContent").innerHTML = 
+        '<div class="append-block">' +
+        '<h1>' + tutorialData.seriesTitle + '</h1>' +
+        '<h3>' + tutorialData.lessonTitle + '</h3>' +
+        '<div style="color: #6c757d; font-size: 1.1rem; margin-bottom: 20px;">بواسطة / By: ' + tutorialData.author + '</div>' +
+        '<p class="desc-text">شغّل مسجل الشاشة الآن، ثم اضغط على زر البدء لبدء العرض والتتابع التلقائي.</p>' +
+        '</div>';
+    resetHideTimer();
+    
+    // تهيئة محتوى المولد الديناميكي
+    setTimeout(updateScriptTemplate, 100);
+}
+
+function startTimer() {
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(function() {
+        secondsElapsed++;
+        var mins = Math.floor(secondsElapsed / 60);
+        var secs = secondsElapsed % 60;
+        document.getElementById("timerDisplay").innerText = "⏱ " + 
+            (mins < 10 ? "0" + mins : mins) + ":" + 
+            (secs < 10 ? "0" + secs : secs);
+    }, 1000);
+}
+
+function buildMenu() {
+    var container = document.getElementById("menuItemsContainer");
+    container.innerHTML = "";
+    for (var i = 0; i < tutorialData.sections.length; i++) {
+        var sec = tutorialData.sections[i];
+        var item = document.createElement("div");
+        item.className = "menu-item";
+        item.id = "menuSection_" + sec.id;
+        item.innerHTML = sec.title;
+        item.setAttribute("data-sec-id", sec.id);
+        item.onclick = function(e) {
+            var sId = parseInt(this.getAttribute("data-sec-id"), 10);
+            jumpToSection(sId, e);
+        };
+        container.appendChild(item);
+    }
+}
+
+function highlightMenu(sectionId) {
+    var items = document.getElementsByClassName("menu-item");
+    for (var i = 0; i < items.length; i++) {
+        items[i].className = "menu-item";
+    }
+    var activeItem = document.getElementById("menuSection_" + sectionId);
+    if (activeItem) {
+        activeItem.className = "menu-item active";
+    }
+}
+
+function renderStep(index, backward) {
+    var contentArea = document.getElementById("slideContent");
+    var step = tutorialData.steps[index];
+    
+    if (step.clearPage || backward) {
+        contentArea.innerHTML = "";
+        var startIdx = index;
+        while (startIdx > 0 && !tutorialData.steps[startIdx].clearPage) {
+            startIdx--;
+        }
+        for (var j = startIdx; j <= index; j++) {
+            var block = document.createElement("div");
+            block.className = "append-block";
+            block.innerHTML = tutorialData.steps[j].html;
+            contentArea.appendChild(block);
+        }
+    } else {
+        var newBlock = document.createElement("div");
+        newBlock.className = "append-block";
+        newBlock.innerHTML = step.html;
+        contentArea.appendChild(newBlock);
+    }
+    
+    setTimeout(function() {
+        if (contentArea.lastChild) {
+            contentArea.lastChild.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        updateScriptTemplate();
+    }, 50);
+
+    document.getElementById("prevBtn").disabled = (index === 0);
+    document.getElementById("nextBtn").innerText = (index === tutorialData.steps.length - 1) ? "إنهاء" : "التالي";
+    
+    highlightMenu(step.sectionId);
+    logAction("Step " + index + " [" + step.stepTitle + "]");
+    triggerVisualCue();
+    speak(step.narration);
+}
+
+function changeStep(direction, event) {
+    if (event) event.stopPropagation();
+    if (currentStepIndex === -1 && direction === 1) {
+        startTimer();
+    }
+    
+    currentStepIndex += direction;
+    
+    if (currentStepIndex >= tutorialData.steps.length) {
+        logAction("End of Session");
+        clearInterval(timerInterval);
+        alert("انتهى الدرس التلقائي بنجاح!");
+        currentStepIndex = tutorialData.steps.length - 1;
+        return;
+    }
+    if (currentStepIndex < 0) currentStepIndex = 0;
+    
+    renderStep(currentStepIndex, direction === -1);
+    resetHideTimer();
+}
+
+function jumpToSection(sectionId, event) {
+    if (event) event.stopPropagation();
+    if (timerInterval === null) startTimer();
+    
+    for (var i = 0; i < tutorialData.steps.length; i++) {
+        if (tutorialData.steps[i].sectionId === sectionId) {
+            currentStepIndex = i;
+            renderStep(currentStepIndex, true);
+            break;
+        }
+    }
+    toggleMenu(event);
+    resetHideTimer();
+}
+
+function speak(text) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    if (!text) return;
+
+    var utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "ar-SA";
+    window.speechSynthesis.speak(utterance);
+}
+
+function logAction(eventDescription) {
+    var totalSecs = secondsElapsed;
+    var mins = Math.floor(totalSecs / 60);
+    var secs = totalSecs % 60;
+    var timestampLabel = (mins < 10 ? "0" + mins : mins) + ":" + (secs < 10 ? "0" + secs : secs);
+    
+    var logMsg = "[" + timestampLabel + "] " + eventDescription;
+    logs.push(logMsg);
+    document.getElementById("statusLog").innerText = logMsg;
+}
+
+function triggerVisualCue() {
+    var cue = document.getElementById("visualCue");
+    cue.style.background = "#ff0000";
+    setTimeout(function() { cue.style.background = "transparent"; }, 150);
+}
+
+function copyText(text, event) {
+    if (event) event.stopPropagation();
+    var dummy = document.createElement("textarea");
+    document.body.appendChild(dummy);
+    dummy.value = text;
+    dummy.select();
+    document.execCommand("copy");
+    document.body.removeChild(dummy);
+    logAction("Copied code snippet");
+}
+
+function toggleMenu(event) {
+    if (event) event.stopPropagation();
+    var panel = document.getElementById("menuPanel");
+    if (panel.className.indexOf("open") !== -1) {
+        panel.className = "menu-panel";
+    } else {
+        panel.className = "menu-panel open";
+    }
+}
+
+function handleBodyClick(event) {
+    var panel = document.getElementById("menuPanel");
+    if (panel.className.indexOf("open") !== -1) {
+        panel.className = "menu-panel";
+        return;
+    }
+    
+    var controls = document.getElementById("controlsPanel");
+    if (controlPanelVisible) {
+        controls.className = "controls-panel hidden";
+        controlPanelVisible = false;
+    } else {
+        controls.className = "controls-panel";
+        controlPanelVisible = true;
+        resetHideTimer();
+    }
+}
+
+function resetHideTimer() {
+    if (hideTimeout) clearTimeout(hideTimeout);
+    hideTimeout = setTimeout(function() {
+        var controls = document.getElementById("controlsPanel");
+        controls.className = "controls-panel hidden";
+        controlPanelVisible = false;
+    }, 6000);
+}
+
+window.onload = initEngine;
+</script>
+</body>
+</html>
